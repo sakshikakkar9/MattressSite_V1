@@ -1,7 +1,68 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@mattress/db';
 import { triggerStorefrontRevalidateServer } from '../../../lib/revalidate';
+import { z } from 'zod';
 
+const sizeOptionSchema = z.object({
+  size: z.string().min(1, 'Size name is required.'),
+  price: z.number().positive('Price must be greater than 0.'),
+  regularPrice: z.number().positive('Regular price must be greater than 0.'),
+  discountPrice: z.number().positive('Discount price must be greater than 0.').nullable().optional(),
+}).superRefine((data, ctx) => {
+  const regStr = String(data.regularPrice);
+  if (regStr.includes('.')) {
+    const decimals = regStr.split('.')[1];
+    if (decimals.length > 2) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['regularPrice'],
+        message: 'Price cannot have more than 2 decimal places.'
+      });
+    }
+  }
+
+  if (data.discountPrice !== null && data.discountPrice !== undefined) {
+    const discStr = String(data.discountPrice);
+    if (discStr.includes('.')) {
+      const decimals = discStr.split('.')[1];
+      if (decimals.length > 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['discountPrice'],
+          message: 'Price cannot have more than 2 decimal places.'
+        });
+      }
+    }
+
+    if (data.discountPrice >= data.regularPrice) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['discountPrice'],
+        message: 'Discount price must be strictly less than the regular price.'
+      });
+    }
+  }
+});
+
+const productInputSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1, 'Product title is required.'),
+  slug: z.string().min(1, 'Slug is required.'),
+  categoryId: z.string().min(1, 'Category selection is required.'),
+  description: z.string().min(1, 'Description is required.'),
+  firmnessLevel: z.string().min(1, 'Firmness level is required.'),
+  material: z.string().min(1, 'Material is required.'),
+  stock: z.number().int('Stock must be an integer.').nonnegative('Stock cannot be negative.'),
+  warrantyYears: z.number().positive('Warranty years must be positive.'),
+  trialNights: z.number().positive('Trial nights must be positive.'),
+  isActive: z.boolean().default(true),
+  sizeOptions: z.array(sizeOptionSchema).min(1, 'At least one size option is required.'),
+  images: z.array(z.object({
+    url: z.string().min(1, 'Image URL is required.'),
+    altText: z.string().optional(),
+    sortOrder: z.number().default(1)
+  })).optional()
+});
 
 export async function GET() {
   try {
@@ -25,6 +86,21 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
+
+    // 1. Zod schema validation
+    const validation = productInputSchema.safeParse(body);
+    if (!validation.success) {
+      const fieldErrors: Record<string, string> = {};
+      validation.error.issues.forEach((err) => {
+        const path = err.path.join('.');
+        fieldErrors[path] = err.message;
+      });
+      return NextResponse.json({
+        error: 'Validation failed. Please correct the highlighted fields.',
+        fieldErrors
+      }, { status: 400 });
+    }
+
     const {
       name,
       slug,
@@ -33,48 +109,47 @@ export async function POST(request: Request) {
       firmnessLevel,
       material,
       sizeOptions,
-      basePrice,
-      discountPrice,
       stock,
       warrantyYears,
       trialNights,
       isActive,
       images
-    } = body;
-
-    if (!name || !slug || !categoryId || !description || !basePrice) {
-      return NextResponse.json({ error: 'Missing required product fields.' }, { status: 400 });
-    }
+    } = validation.data;
 
     const cleanSlug = slug.toLowerCase().trim();
 
-    // Check slug uniqueness
+    // Compute basePrice and discountPrice dynamically from sizeOptions
+    const basePrice = sizeOptions[0].regularPrice;
+    const discountPrice = sizeOptions[0].discountPrice || null;
+
+    // 2. Validate Slug Uniqueness before database creation
     const existing = await prisma.product.findUnique({
       where: { slug: cleanSlug },
     });
 
     if (existing) {
-      return NextResponse.json({ error: 'A product with this slug already exists.' }, { status: 400 });
+      return NextResponse.json({
+        error: 'Validation failed.',
+        fieldErrors: { slug: 'This URL slug is already in use by another product.' }
+      }, { status: 400 });
     }
 
-    // Parse size options safely (JSON format)
-    const formattedSizeOptions = Array.isArray(sizeOptions) ? sizeOptions : [];
-
+    // 3. Save to Database
     const product = await prisma.product.create({
       data: {
         name,
         slug: cleanSlug,
         categoryId,
         description,
-        firmnessLevel: firmnessLevel || 'Medium',
-        material: material || 'Foam',
-        sizeOptions: formattedSizeOptions as any,
+        firmnessLevel,
+        material,
+        sizeOptions: sizeOptions as any,
         basePrice: Number(basePrice),
         discountPrice: discountPrice ? Number(discountPrice) : null,
-        stock: Number(stock) || 0,
-        warrantyYears: Number(warrantyYears) || 10,
-        trialNights: Number(trialNights) || 100,
-        isActive: isActive !== false,
+        stock: Number(stock),
+        warrantyYears: Number(warrantyYears),
+        trialNights: Number(trialNights),
+        isActive,
       },
     });
 
@@ -86,12 +161,13 @@ export async function POST(request: Request) {
             productId: product.id,
             url: img.url,
             altText: img.altText || product.name,
-            sortOrder: Number(img.sortOrder) || 0
+            sortOrder: Number(img.sortOrder) || 1
           }
         });
       }
     }
 
+    // Trigger Serverless Storefront Revalidation (Async)
     await triggerStorefrontRevalidateServer();
 
     return NextResponse.json({ success: true, product });
@@ -104,6 +180,21 @@ export async function POST(request: Request) {
 export async function PUT(request: Request) {
   try {
     const body = await request.json();
+
+    // 1. Zod schema validation
+    const validation = productInputSchema.safeParse(body);
+    if (!validation.success) {
+      const fieldErrors: Record<string, string> = {};
+      validation.error.issues.forEach((err) => {
+        const path = err.path.join('.');
+        fieldErrors[path] = err.message;
+      });
+      return NextResponse.json({
+        error: 'Validation failed. Please correct the highlighted fields.',
+        fieldErrors
+      }, { status: 400 });
+    }
+
     const {
       id,
       name,
@@ -113,22 +204,24 @@ export async function PUT(request: Request) {
       firmnessLevel,
       material,
       sizeOptions,
-      basePrice,
-      discountPrice,
       stock,
       warrantyYears,
       trialNights,
       isActive,
       images
-    } = body;
+    } = validation.data;
 
-    if (!id || !name || !slug || !categoryId || !description || !basePrice) {
-      return NextResponse.json({ error: 'Missing required parameters.' }, { status: 400 });
+    if (!id) {
+      return NextResponse.json({ error: 'Missing product ID for update operation.' }, { status: 400 });
     }
 
     const cleanSlug = slug.toLowerCase().trim();
 
-    // Check slug uniqueness on other products
+    // Compute basePrice and discountPrice dynamically from sizeOptions
+    const basePrice = sizeOptions[0].regularPrice;
+    const discountPrice = sizeOptions[0].discountPrice || null;
+
+    // 2. Validate Slug Uniqueness on other product records before DB modification
     const existing = await prisma.product.findFirst({
       where: {
         slug: cleanSlug,
@@ -137,11 +230,13 @@ export async function PUT(request: Request) {
     });
 
     if (existing) {
-      return NextResponse.json({ error: 'A product with this slug already exists.' }, { status: 400 });
+      return NextResponse.json({
+        error: 'Validation failed.',
+        fieldErrors: { slug: 'This URL slug is already in use by another product.' }
+      }, { status: 400 });
     }
 
-    const formattedSizeOptions = Array.isArray(sizeOptions) ? sizeOptions : [];
-
+    // 3. Save updates to database
     const product = await prisma.product.update({
       where: { id },
       data: {
@@ -149,19 +244,19 @@ export async function PUT(request: Request) {
         slug: cleanSlug,
         categoryId,
         description,
-        firmnessLevel: firmnessLevel || 'Medium',
-        material: material || 'Foam',
-        sizeOptions: formattedSizeOptions as any,
+        firmnessLevel,
+        material,
+        sizeOptions: sizeOptions as any,
         basePrice: Number(basePrice),
         discountPrice: discountPrice ? Number(discountPrice) : null,
-        stock: Number(stock) || 0,
-        warrantyYears: Number(warrantyYears) || 10,
-        trialNights: Number(trialNights) || 100,
-        isActive: isActive !== false,
+        stock: Number(stock),
+        warrantyYears: Number(warrantyYears),
+        trialNights: Number(trialNights),
+        isActive,
       },
     });
 
-    // Handle images: Simple sync logic (clear existing and re-insert)
+    // Handle images sync: (clear existing and re-insert)
     if (Array.isArray(images)) {
       await prisma.productImage.deleteMany({
         where: { productId: id }
@@ -173,12 +268,13 @@ export async function PUT(request: Request) {
             productId: id,
             url: img.url,
             altText: img.altText || product.name,
-            sortOrder: Number(img.sortOrder) || 0
+            sortOrder: Number(img.sortOrder) || 1
           }
         });
       }
     }
 
+    // Trigger Serverless Storefront Revalidation (Async)
     await triggerStorefrontRevalidateServer();
 
     return NextResponse.json({ success: true, product });
@@ -201,6 +297,7 @@ export async function DELETE(request: Request) {
       where: { id },
     });
 
+    // Trigger Serverless Storefront Revalidation (Async)
     await triggerStorefrontRevalidateServer();
 
     return NextResponse.json({ success: true, message: 'Product deleted successfully.' });

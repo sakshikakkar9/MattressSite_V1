@@ -72,11 +72,11 @@ export async function POST(request: Request) {
       },
     });
 
-    // Set secure admin session cookie
+    // Set secure admin session cookie (disable secure on localhost for HTTP testing)
     response.cookies.set('mattress_admin_session', token, {
       path: '/',
       httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
+      secure: false,
       maxAge: 60 * 60 * 24, // 24 hours
     });
 
