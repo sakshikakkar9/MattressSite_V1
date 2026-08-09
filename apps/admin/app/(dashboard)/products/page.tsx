@@ -146,14 +146,6 @@ export default function ProductsPage() {
     ]);
   };
 
-  const triggerStorefrontRevalidate = async () => {
-    try {
-      const storefrontUrl = process.env.NEXT_PUBLIC_STOREFRONT_URL || 'http://localhost:3000';
-      await fetch(`${storefrontUrl}/api/revalidate`, { method: 'POST', mode: 'no-cors' });
-    } catch (e) {
-      console.error('Revalidation request skipped:', e);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,7 +192,6 @@ export default function ProductsPage() {
         setSuccess(isEdit ? 'Product updated successfully!' : 'Product created successfully!');
         handleCancelEdit();
         await loadData();
-        await triggerStorefrontRevalidate();
       } else {
         setError(data.error || 'An error occurred submitting product details.');
       }
@@ -224,7 +215,6 @@ export default function ProductsPage() {
       if (res.ok && data.success) {
         setSuccess('Product deleted successfully.');
         await loadData();
-        await triggerStorefrontRevalidate();
       } else {
         setError(data.error || 'Failed to delete product.');
       }

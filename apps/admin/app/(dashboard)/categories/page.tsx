@@ -55,14 +55,6 @@ export default function CategoriesPage() {
     setSortOrder('0');
   };
 
-  const triggerStorefrontRevalidate = async () => {
-    try {
-      const storefrontUrl = process.env.NEXT_PUBLIC_STOREFRONT_URL || 'http://localhost:3000';
-      await fetch(`${storefrontUrl}/api/revalidate`, { method: 'POST', mode: 'no-cors' });
-    } catch (e) {
-      console.error('Revalidation request skipped:', e);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +85,6 @@ export default function CategoriesPage() {
         setReviewSuccess(isEdit ? 'Category updated successfully!' : 'Category created successfully!');
         handleCancelEdit();
         await loadCategories();
-        await triggerStorefrontRevalidate();
       } else {
         setError(data.error || 'An error occurred during submission.');
       }
@@ -117,7 +108,6 @@ export default function CategoriesPage() {
       if (res.ok && data.success) {
         setReviewSuccess('Category deleted successfully.');
         await loadCategories();
-        await triggerStorefrontRevalidate();
       } else {
         setError(data.error || 'Failed to delete category.');
       }

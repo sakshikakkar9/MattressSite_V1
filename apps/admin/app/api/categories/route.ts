@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@mattress/db';
+import { triggerStorefrontRevalidateServer } from '../../../lib/revalidate';
 
 export async function GET() {
   try {
@@ -42,6 +43,8 @@ export async function POST(request: Request) {
       },
     });
 
+    await triggerStorefrontRevalidateServer();
+
     return NextResponse.json({ success: true, category });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -82,6 +85,8 @@ export async function PUT(request: Request) {
       },
     });
 
+    await triggerStorefrontRevalidateServer();
+
     return NextResponse.json({ success: true, category });
   } catch (error: any) {
     return NextResponse.json({ error: error.message }, { status: 500 });
@@ -100,6 +105,8 @@ export async function DELETE(request: Request) {
     await prisma.category.delete({
       where: { id },
     });
+
+    await triggerStorefrontRevalidateServer();
 
     return NextResponse.json({ success: true, message: 'Category deleted successfully.' });
   } catch (error: any) {

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@mattress/db';
+import { triggerStorefrontRevalidateServer } from '../../../lib/revalidate';
+
 
 export async function GET() {
   try {
@@ -90,6 +92,8 @@ export async function POST(request: Request) {
       }
     }
 
+    await triggerStorefrontRevalidateServer();
+
     return NextResponse.json({ success: true, product });
   } catch (error: any) {
     console.error('Product Creation Error:', error);
@@ -175,6 +179,8 @@ export async function PUT(request: Request) {
       }
     }
 
+    await triggerStorefrontRevalidateServer();
+
     return NextResponse.json({ success: true, product });
   } catch (error: any) {
     console.error('Product Edit Error:', error);
@@ -194,6 +200,8 @@ export async function DELETE(request: Request) {
     await prisma.product.delete({
       where: { id },
     });
+
+    await triggerStorefrontRevalidateServer();
 
     return NextResponse.json({ success: true, message: 'Product deleted successfully.' });
   } catch (error: any) {
