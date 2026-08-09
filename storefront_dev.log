@@ -1,0 +1,17 @@
+
+> storefront@1.0.0 start /app/apps/storefront
+> next start -p 3000
+
+  ▲ Next.js 14.2.35
+  - Local:        http://localhost:3000
+
+ ✓ Starting...
+ ✓ Ready in 448ms
+prisma:query SELECT "public"."Category"."id", "public"."Category"."name", "public"."Category"."slug", "public"."Category"."description", "public"."Category"."imageUrl", "public"."Category"."sortOrder", "public"."Category"."createdAt", "public"."Category"."updatedAt" FROM "public"."Category" WHERE 1=1 ORDER BY "public"."Category"."sortOrder" ASC OFFSET $1
+prisma:query SELECT "public"."Product"."id", "public"."Product"."name", "public"."Product"."slug", "public"."Product"."categoryId", "public"."Product"."description", "public"."Product"."firmnessLevel", "public"."Product"."material", "public"."Product"."sizeOptions", "public"."Product"."basePrice", "public"."Product"."discountPrice", "public"."Product"."stock", "public"."Product"."warrantyYears", "public"."Product"."trialNights", "public"."Product"."isActive", "public"."Product"."createdAt", "public"."Product"."updatedAt" FROM "public"."Product" WHERE "public"."Product"."isActive" = $1 ORDER BY "public"."Product"."id" ASC LIMIT $2 OFFSET $3
+prisma:query SELECT "public"."ProductImage"."id", "public"."ProductImage"."productId", "public"."ProductImage"."url", "public"."ProductImage"."altText", "public"."ProductImage"."sortOrder", "public"."ProductImage"."createdAt" FROM "public"."ProductImage" WHERE "public"."ProductImage"."productId" IN ($1,$2,$3) OFFSET $4
+prisma:query SELECT 1
+prisma:query SELECT "public"."Category"."id", "public"."Category"."name", "public"."Category"."slug", "public"."Category"."description", "public"."Category"."imageUrl", "public"."Category"."sortOrder", "public"."Category"."createdAt", "public"."Category"."updatedAt" FROM "public"."Category" WHERE 1=1 ORDER BY "public"."Category"."sortOrder" ASC OFFSET $1
+prisma:query SELECT "public"."Product"."id", "public"."Product"."name", "public"."Product"."slug", "public"."Product"."categoryId", "public"."Product"."description", "public"."Product"."firmnessLevel", "public"."Product"."material", "public"."Product"."sizeOptions", "public"."Product"."basePrice", "public"."Product"."discountPrice", "public"."Product"."stock", "public"."Product"."warrantyYears", "public"."Product"."trialNights", "public"."Product"."isActive", "public"."Product"."createdAt", "public"."Product"."updatedAt" FROM "public"."Product" WHERE "public"."Product"."isActive" = $1 ORDER BY "public"."Product"."id" ASC LIMIT $2 OFFSET $3
+prisma:query SELECT "public"."ProductImage"."id", "public"."ProductImage"."productId", "public"."ProductImage"."url", "public"."ProductImage"."altText", "public"."ProductImage"."sortOrder", "public"."ProductImage"."createdAt" FROM "public"."ProductImage" WHERE "public"."ProductImage"."productId" IN ($1,$2,$3) OFFSET $4
+prisma:query SELECT "public"."Category"."id", "public"."Category"."name", "public"."Category"."slug" FROM "public"."Category" WHERE 1=1 ORDER BY "public"."Category"."sortOrder" ASC OFFSET $1
